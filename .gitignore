@@ -1,0 +1,12 @@
+# Neovim logs and editor scratch files
+*.log
+*.swp
+*.swo
+
+# Local tool configuration and credentials
+/.agents/
+/.aws/
+/.codex/
+.env
+.env.*
+!.env.example

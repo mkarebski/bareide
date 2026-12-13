@@ -1,0 +1,42 @@
+#!/bin/sh
+set -eu
+
+launcher=$(realpath -e -- "$0")
+config_dir=$(dirname -- "$launcher")
+version=$(cat -- "$config_dir/VERSION")
+
+if [ "$#" -eq 1 ] && [ "$1" = "--version" ]; then
+    printf 'BareIDE %s\n' "$version"
+    exit 0
+fi
+
+theme=light
+if [ "${1-}" = "--theme" ]; then
+    theme=${2-}
+    if [ "$theme" != light ] && [ "$theme" != dark ]; then
+        printf 'bareide: --theme requires light or dark\n' >&2
+        exit 2
+    fi
+    shift 2
+fi
+
+if [ "$#" -gt 1 ]; then
+    printf 'Usage: bareide [--theme light|dark] [project-directory]\n       bareide --version\n' >&2
+    exit 2
+fi
+
+project_dir=$(realpath -e -- "${1-.}") || exit 1
+if [ ! -d "$project_dir" ]; then
+    printf 'bareide: not a directory: %s\n' "$project_dir" >&2
+    exit 1
+fi
+
+for program in wezterm nvim; do
+    if ! command -v "$program" >/dev/null 2>&1; then
+        printf 'bareide: %s is required\n' "$program" >&2
+        exit 1
+    fi
+done
+
+BAREIDE_THEME=$theme BAREIDE_VERSION=$version exec wezterm --config-file "$config_dir/wezterm.lua" start \
+    --always-new-process --cwd "$project_dir" -- nvim -S "$config_dir/bareide.lua"
