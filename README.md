@@ -226,6 +226,8 @@ Use `Ctrl+PageUp` and `Ctrl+PageDown` to cycle through file tabs. Each editor sp
 
 ### Review Git changes
 
+The right side of the status bar shows the project's current branch. It refreshes when you return to the editor from the terminal. Outside a repository it shows `No git repo`. If you check out a commit directly, it shows `Detached HEAD`.
+
 From a Git project, press `<Leader> g s` in normal mode or run `:Telescope git_status`. Move through the changed files with the arrow keys to see each diff. Press Enter to open the selected file or `Ctrl+C` from the search field to return to the editor. Telescope uses Tab to stage or unstage the selected file. [Telescope Git pickers](https://github.com/nvim-telescope/telescope.nvim#git-pickers)
 
 In the bottom terminal, run `git diff HEAD` to see the combined staged and unstaged changes to tracked files. Use `git status --short` to list changes and untracked files. [Git diff documentation](https://git-scm.com/docs/git-diff)
@@ -233,6 +235,8 @@ In the bottom terminal, run `git diff HEAD` to see the combined staged and unsta
 ### Review changes made outside BareIDE
 
 When an agent changes an open file, Neovim's `autoread` option reloads it if the editor buffer has no unsaved changes. BareIDE checks for disk changes when the editor regains focus and warns if the file changed on disk while you were editing it. If saving prompts you to overwrite the file, answer `n` to keep the disk version and your unsaved edits available for comparison.
+
+The project explorer watches for files created or removed outside the editor by default. With Neo-tree's default key bindings, press `R` in the tree to rescan manually or `H` to toggle filtered entries such as hidden and Git-ignored files.
 
 ### Compare files side by side
 

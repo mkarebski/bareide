@@ -299,7 +299,44 @@ api.nvim_create_autocmd({ "BufWinEnter", "FileType" }, {
   end,
 })
 vim.o.laststatus = 3
-vim.o.statusline = " %f %m%=%l:%c "
+
+local project = vim.env.BAREIDE_PROJECT_DIR
+local git_status_request = 0
+local function show_git_status(label)
+  vim.o.statusline = " %f %m%=" .. label:gsub("%%", "%%%%") .. "  %l:%c "
+end
+
+local function refresh_git_status()
+  git_status_request = git_status_request + 1
+  local request = git_status_request
+  local directory = project or vim.uv.cwd()
+  if not directory or vim.fn.executable("git") ~= 1 then
+    show_git_status("No git repo")
+    return
+  end
+
+  vim.system({ "git", "-C", directory, "symbolic-ref", "--quiet", "--short", "HEAD" }, { text = true },
+    vim.schedule_wrap(function(result)
+      if request ~= git_status_request then
+        return
+      end
+      if result.code == 0 then
+        show_git_status("Git " .. vim.trim(result.stdout))
+      elseif result.code == 1 then
+        show_git_status("Detached HEAD")
+      else
+        show_git_status("No git repo")
+      end
+    end))
+end
+
+show_git_status("No git repo")
+refresh_git_status()
+api.nvim_create_autocmd({ "FocusGained", "DirChanged", "ShellCmdPost" }, {
+  group = api.nvim_create_augroup("BareIDEGitStatus", { clear = true }),
+  desc = "Refresh the project branch in the status bar",
+  callback = refresh_git_status,
+})
 
 api.nvim_create_autocmd("FocusGained", {
   group = api.nvim_create_augroup("BareIDEExternalChanges", { clear = true }),
@@ -371,7 +408,9 @@ for direction, motion in pairs(window_directions) do
   end, { desc = "Focus window to the " .. direction:lower() })
 end
 
-local project = vim.env.BAREIDE_PROJECT_DIR
+-- Refresh the explorer after external writes while respecting explicit Neo-tree settings.
+require("neo-tree.defaults").filesystem.use_libuv_file_watcher = true
+
 local directory = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h")
 local restored = project and vim.env.BAREIDE_SESSION == "1" and dofile(directory .. "/sessions.lua")(project)
 local editor = api.nvim_get_current_win()

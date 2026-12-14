@@ -60,7 +60,7 @@ end
 local function check()
   setup()
   vim.g.mapleader = " "
-  local project = test_dir .. "/project folder"
+  local project = vim.env.BAREIDE_PROJECT_DIR
   vim.uv.chdir(project)
   vim.fn.writefile({ "outside" }, test_dir .. "/outside.txt")
   vim.fn.writefile({ "alpha", "bravo", "charlie" }, "first.txt")
@@ -68,14 +68,40 @@ local function check()
   -- Model the current nvim-treesitter API without downloading any parsers.
   package.preload["nvim-treesitter"] = function() return {} end
   package.preload["nvim-treesitter.parsers"] = function() return {} end
+  local theme = vim.env.BAREIDE_THEME
+  if theme == "dark" then
+    require("neo-tree").setup({ window = { width = 32 } })
+  end
   dofile(root .. "/bareide.lua")
   assert(dofile(root .. "/projects.lua").recent()[1] == project, "Project launch did not update recent projects")
 
-  local theme = vim.env.BAREIDE_THEME
+  local function check_status_label(label)
+    assert(vim.wait(1000, function()
+      return api.nvim_eval_statusline(vim.o.statusline, {}).str:find(label, 1, true) ~= nil
+    end), "Status bar is missing " .. label)
+  end
+  check_status_label("No git repo")
+
   assert(vim.g.colors_name == (theme == "dark" and "catppuccin-mocha" or "catppuccin-latte"))
   assert(vim.wait(1000, function() return tree_window() ~= nil end), "Project explorer did not open")
   local tree = tree_window()
   assert(vim.wo[tree].winbar == "" and vim.o.showtabline == 0, "File tabs appeared over Neo-tree")
+  if theme == "dark" then
+    assert(api.nvim_win_get_width(tree) == 32, "BareIDE overwrote the custom explorer width")
+  end
+  local function tree_shows(name)
+    local buffer = api.nvim_win_get_buf(tree)
+    return table.concat(api.nvim_buf_get_lines(buffer, 0, -1, false), "\n"):find(name, 1, true) ~= nil
+  end
+  assert(vim.wait(1000, function() return tree_shows("first.txt") end), "Explorer did not render the initial files")
+  local external_name = "created-by-agent-" .. theme .. ".txt"
+  local external_file = project .. "/" .. external_name
+  assert(vim.system({ "touch", external_file }):wait().code == 0)
+  assert(vim.wait(2000, function() return tree_shows(external_name) end),
+    "Explorer did not show a file created by another process")
+  assert(vim.fn.delete(external_file) == 0)
+  assert(vim.wait(2000, function() return not tree_shows(external_name) end),
+    "Explorer kept showing a file removed outside the editor")
   vim.cmd("wincmd l")
   local editor = api.nvim_get_current_win()
   assert(editor ~= tree and vim.wo[editor].winbar ~= "")
@@ -281,19 +307,24 @@ local function check()
   end)
   assert(api.nvim_buf_get_name(0) == project .. "/.bareide-hidden.lua")
 
-  local review_project = project .. "/git-review-" .. theme
-  vim.fn.mkdir(review_project)
-  vim.cmd.cd(review_project)
   local function git(args)
-    local result = vim.system(vim.list_extend({ "git" }, args), { cwd = review_project, text = true }):wait()
+    local result = vim.system(vim.list_extend({ "git" }, args), { cwd = project, text = true }):wait()
     assert(result.code == 0, result.stderr .. result.stdout)
     return result.stdout
   end
   git({ "init", "-q" })
+  git({ "symbolic-ref", "HEAD", "refs/heads/review%start" })
+  api.nvim_exec_autocmds("FocusGained", { modeline = false })
+  check_status_label("Git review%start")
+
   vim.fn.writefile({ "original line" }, "review.txt")
   git({ "add", "review.txt" })
   git({ "-c", "user.name=BareIDE tests", "-c", "user.email=tests@example.invalid",
     "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "-qm", "Git diff fixture" })
+  git({ "checkout", "-qb", "review-next" })
+  api.nvim_exec_autocmds("FocusGained", { modeline = false })
+  check_status_label("Git review-next")
+
   vim.fn.writefile({ "staged line" }, "review.txt")
   git({ "add", "review.txt" })
   vim.fn.writefile({ "staged line", "unstaged line" }, "review.txt")
@@ -301,9 +332,11 @@ local function check()
   check_picker(function() press("<Esc><Space>gs") end, "review.txt", "+unstaged line", function(entry)
     return entry.value == "review.txt"
   end)
-  assert(api.nvim_buf_get_name(0) == review_project .. "/review.txt", "Git Status did not open the selected file")
+  assert(api.nvim_buf_get_name(0) == project .. "/review.txt", "Git Status did not open the selected file")
   assert(git({ "status", "--short", "--", "review.txt" }) == status, "Git review changed the staging area")
-  vim.cmd.cd(project)
+  git({ "checkout", "--detach", "-q", "HEAD" })
+  api.nvim_exec_autocmds("FocusGained", { modeline = false })
+  check_status_label("Detached HEAD")
 
   check_picker(telescope.help_tags, "usr_01.txt", "*usr_01.txt*", function(entry)
     return entry.filename:match("/usr_01%.txt$")

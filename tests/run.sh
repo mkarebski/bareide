@@ -76,7 +76,8 @@ if PATH="$test_dir/bin:$PATH" bareide "$test_dir/missing" >/dev/null 2>&1; then
 fi
 
 for theme in light dark; do
-    PATH="$test_dir/bin:$PATH" BAREIDE_SESSION=0 BAREIDE_THEME="$theme" BAREIDE_PROJECT_DIR="$test_dir/project folder" \
+    mkdir -p "$test_dir/$theme project"
+    PATH="$test_dir/bin:$PATH" BAREIDE_SESSION=0 BAREIDE_THEME="$theme" BAREIDE_PROJECT_DIR="$test_dir/$theme project" \
         nvim --clean --headless -i NONE -l "$repo_root/tests/neovim.lua"
 done
 XDG_STATE_HOME="$test_dir/welcome-state" BAREIDE_THEME=dark BAREIDE_SESSION=0 \
