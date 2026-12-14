@@ -14,8 +14,13 @@
 - [Install on Windows with WSL 2](#install-on-windows-with-wsl-2)
 - [Usage](#usage)
   - [Open a project](#open-a-project)
+  - [Resume a project session](#resume-a-project-session)
+  - [Navigate open files](#navigate-open-files)
+  - [Review Git changes](#review-git-changes)
+  - [Review changes made outside BareIDE](#review-changes-made-outside-bareide)
   - [Compare files side by side](#compare-files-side-by-side)
   - [Use BareIDE as an external editor](#use-bareide-as-an-external-editor)
+- [Troubleshoot Live Grep](#troubleshoot-live-grep)
 - [Known issues and limitations](#known-issues-and-limitations)
 - [In progress](#in-progress)
   - [Regression checks](#regression-checks)
@@ -55,17 +60,19 @@ BareIDE is meant to sit on top of your existing Neovim setup. The launcher loads
 | `Ctrl+W`, then `o` | Keep only the current Neovim window. Press `Alt+1` to restore the project explorer | Neovim default | Neovim |
 | `Ctrl+S` | Save the current file in normal mode | Standard save shortcut | Neovim |
 | `Ctrl+E` | Open recent project files in normal or insert mode | IntelliJ IDEA | Neovim (Telescope) |
+| `Ctrl+PageUp` / `Ctrl+PageDown` | Switch to the previous or next file tab in normal or insert mode | BareIDE | Neovim |
 | `Ctrl+Alt+Shift+Insert` | Open a blank draft tab ready for pasting | Inspired by IntelliJ IDEA scratch buffers | Neovim |
 | Tap `Ctrl`, then hold `Ctrl` and press `↑` or `↓` | Add a cursor on the line above or below | IntelliJ IDEA | WezTerm recognizes the shortcut and Neovim adds the cursor |
 | `Ctrl+Shift+↑` / `Ctrl+Shift+↓` | Add a cursor on the line above or below | BareIDE | Neovim |
 | `Ctrl+L` | Clear extra cursors in normal mode | Neovim 0.13 default | Neovim |
+| `<Leader> g s` | Open changed files with a Git diff preview | BareIDE | Neovim (Telescope) |
 | `<Leader> f f` | Find project files | Example Neovim configuration | Neovim (Telescope) |
 | `<Leader> f a` | Find files including hidden files (Find All) | Example Neovim configuration | Neovim (Telescope) |
 | `<Leader> f g` | Search file contents with Live Grep | Example Neovim configuration | Neovim (Telescope and ripgrep) |
 | `<Leader> f b` | Find open buffers | Example Neovim configuration | Neovim (Telescope) |
 | `<Leader> f h` | Search Neovim help tags | Example Neovim configuration | Neovim (Telescope) |
 
-The `<Leader>` rows come from the example `init.lua` under [Neovim configuration](#neovim-configuration). It sets `<Leader>` to Space. For example, press Space, then `f`, then `a` for Find All.
+The example `init.lua` under [Neovim configuration](#neovim-configuration) sets `<Leader>` to Space and defines the search shortcuts that start with `<Leader> f`. For example, press Space, then `f`, then `a` for Find All. The Git review shortcut uses the leader key from your configuration.
 
 Reference keymaps are available in the [IntelliJ IDEA documentation](https://www.jetbrains.com/help/idea/reference-keymap-win-default.html) and the [WezTerm documentation](https://wezterm.org/config/default-keys.html).
 
@@ -185,6 +192,8 @@ command -v bareide
 bareide "$HOME/src/bareide"
 ```
 
+Once the launcher is on your `PATH`, run `bareide` from any directory to see the project chooser.
+
 ## Install on Windows with WSL 2
 
 Run the Linux version of BareIDE inside Ubuntu on WSL 2. WSLg displays its WezTerm window on the Windows desktop. Install WezTerm and Neovim **inside Ubuntu** so the launcher and terminal panes use the same Linux environment.
@@ -197,9 +206,33 @@ Run the Linux version of BareIDE inside Ubuntu on WSL 2. WSLg displays its WezTe
 
 ### Open a project
 
-Run `bareide .` in a project directory or pass its path directly, as in `bareide /path/to/project`. The default theme is Catppuccin Latte. Use `bareide --theme dark .` for Catppuccin Mocha.
+Run `bareide` to see your ten most recently opened projects. Use the arrow keys and Enter, or click a project. Choose **Open Folder…** to enter a directory with Tab completion. The history is local to your Neovim state directory.
 
-Run `bareide --version` to print the version. The command and the title of each new window use the version in [`VERSION`](VERSION).
+Run `bareide .` in a project directory or pass its path directly, as in `bareide /path/to/project`. The default theme is Catppuccin Latte. Add `--theme dark` to either launch mode for Catppuccin Mocha.
+
+Run `bareide --help` for usage and `bareide --version` to print the version. The command and the title of each new window use the version in [`VERSION`](VERSION).
+
+### Resume a project session
+
+Run `bareide --session .` in a project directory or run `bareide --session` and select a recent project. Quit the editor with `:qa` after saving your work. BareIDE saves the open files, editor splits, and cursor positions. The next launch with `--session` restores that layout and reads the files from disk. A regular `bareide` launch starts a fresh layout.
+
+Each project's session is stored under Neovim's state directory. If multiple session windows are open for the same project, the last clean exit sets the layout for the next launch. BareIDE starts a fresh integrated terminal each time. Session files store layout only, so save files and drafts you want to keep before closing. A forced exit with unsaved changes leaves the last clean session in place.
+
+### Navigate open files
+
+File tabs show the filename. When open files share a name, each tab adds the shortest directory path that distinguishes it. For example, two open `index.ts` files might appear as `app/index.ts` and `tests/index.ts`.
+
+Use `Ctrl+PageUp` and `Ctrl+PageDown` to cycle through file tabs. Each editor split shows its active tab. When tabs overflow, click **…** in that split or run `:BareIDEOpenFiles` from the editor to search all file tabs and drafts. Type part of a name and press Enter to open it.
+
+### Review Git changes
+
+From a Git project, press `<Leader> g s` in normal mode or run `:Telescope git_status`. Move through the changed files with the arrow keys to see each diff. Press Enter to open the selected file or `Ctrl+C` from the search field to return to the editor. Telescope uses Tab to stage or unstage the selected file. [Telescope Git pickers](https://github.com/nvim-telescope/telescope.nvim#git-pickers)
+
+In the bottom terminal, run `git diff HEAD` to see the combined staged and unstaged changes to tracked files. Use `git status --short` to list changes and untracked files. [Git diff documentation](https://git-scm.com/docs/git-diff)
+
+### Review changes made outside BareIDE
+
+When an agent changes an open file, Neovim's `autoread` option reloads it if the editor buffer has no unsaved changes. BareIDE checks for disk changes when the editor regains focus and warns if the file changed on disk while you were editing it. If saving prompts you to overwrite the file, answer `n` to keep the disk version and your unsaved edits available for comparison.
 
 ### Compare files side by side
 
@@ -231,15 +264,26 @@ vim.lsp.config("gdscript", {
 vim.lsp.enable("gdscript")
 ```
 
+## Troubleshoot Live Grep
+
+If `<Leader> f g` returns no results, check `rg --version` in the integrated terminal and run `:checkhealth telescope` in Neovim. On Ubuntu or WSL, install a missing ripgrep with `sudo apt install ripgrep`. Run `:verbose nmap <Leader>fg` to verify which mapping your configuration loaded. [Telescope requirements](https://github.com/nvim-telescope/telescope.nvim#requirements)
+
+If results appear and the preview shows a parser or query error, update your BareIDE checkout and restart. BareIDE uses Neovim's Tree-sitter API for previews and falls back to syntax highlighting when the parser or highlight query fails. To diagnose Tree-sitter itself, open a file of the affected language and run `:set filetype?`, `:checkhealth vim.treesitter`, and `:lua vim.treesitter.start()`. If you use nvim-treesitter to manage parsers, run `:checkhealth nvim-treesitter`, then update the installed parsers with `:TSUpdate` or install a missing parser with `:TSInstall <language>`. [Neovim Tree-sitter documentation](https://neovim.io/doc/user/treesitter/) · [nvim-treesitter installation and commands](https://github.com/nvim-treesitter/nvim-treesitter)
+
+To force syntax highlighting in the Live Grep preview, run this command inside Neovim. [Telescope preview options](https://github.com/nvim-telescope/telescope.nvim/blob/master/doc/telescope.txt)
+
+```vim
+:lua require("telescope.builtin").live_grep({ preview = { treesitter = { enable = false } } })
+```
+
 ## Known issues and limitations
 
 - The launcher is a Linux shell script. The Windows instructions use WSL 2 and WSLg. The complete setup has been tested on Linux, and the WSL instructions have yet to be verified on a Windows machine.
-- Long paths or many open files can cause file tabs to be clipped in narrow editor splits.
 
 ## In progress
 
 ### Regression checks
 
-Run `./tests/run.sh` after changing BareIDE. It uses the installed Neovim plugins, WezTerm, and ripgrep on Linux or WSL. The checks cover launcher arguments, themes, terminal layout and key bindings, the project explorer, Telescope results and previews, editor splits, drafts, and multicursor editing.
+Run `./tests/run.sh` after changing BareIDE. It uses the installed Neovim plugins, WezTerm, and ripgrep on Linux or WSL. The checks cover the launcher, recent projects and session restore, themes, terminal layout and key bindings, the project explorer, Telescope results and preview fallback, tab overflow and navigation, editor splits, external file changes and save conflicts, drafts, and multicursor editing.
 
 The suite runs without a graphical session. Check mouse interactions and key delivery in a real WezTerm window when changing those bindings.

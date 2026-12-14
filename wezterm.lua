@@ -1,5 +1,6 @@
 local wezterm = require("wezterm")
 local config = wezterm.config_builder()
+local welcome = os.getenv("BAREIDE_WELCOME") == "1"
 
 config.initial_cols = 140
 config.initial_rows = 40
@@ -24,7 +25,9 @@ wezterm.on("gui-startup", function(cmd)
   wezterm.GLOBAL.bareide_project_dir = cmd and cmd.cwd
   local _, editor = wezterm.mux.spawn_window(cmd or {})
   wezterm.GLOBAL.bareide_editor_pane_id = editor:pane_id()
-  open_bottom_terminal(editor)
+  if not welcome then
+    open_bottom_terminal(editor)
+  end
   editor:activate()
 end)
 
@@ -42,6 +45,9 @@ local function terminal_layout(pane)
 end
 
 local function toggle_terminal(_, pane)
+  if welcome then
+    return
+  end
   local tab, editor, terminal = terminal_layout(pane)
   if not editor then
     return
@@ -59,6 +65,9 @@ end
 
 local function split_terminal(direction)
   return wezterm.action_callback(function(_, pane)
+    if welcome then
+      return
+    end
     local tab, editor, terminal = terminal_layout(pane)
     if not editor then
       pane:split({ direction = direction })
@@ -96,6 +105,8 @@ local start_multicursor_shortcut = wezterm.action_callback(function(window, pane
 end)
 
 config.keys = {
+  { key = "PageUp", mods = "CTRL", action = action.DisableDefaultAssignment },
+  { key = "PageDown", mods = "CTRL", action = action.DisableDefaultAssignment },
   { key = "F12", mods = "ALT", action = wezterm.action_callback(toggle_terminal) },
   { key = "5", mods = "CTRL|SHIFT", action = split_right },
   { key = "%", mods = "CTRL|SHIFT", action = split_right },

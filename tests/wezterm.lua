@@ -33,7 +33,11 @@ local project = { cwd = os.getenv("BAREIDE_TEST_DIR") .. "/project folder", args
 assert(startup, "Missing WezTerm startup handler")(project)
 wezterm.mux.spawn_window = spawn_window
 assert(received == project and active, "Startup should focus the editor")
-assert(split.direction == "Bottom" and split.size == 0.25 and split.cwd == project.cwd)
+if os.getenv("BAREIDE_WELCOME") == "1" then
+  assert(not split, "Welcome should not open a terminal pane")
+else
+  assert(split.direction == "Bottom" and split.size == 0.25 and split.cwd == project.cwd)
+end
 
 local function has_key(bindings, key)
   for _, binding in ipairs(bindings) do
@@ -44,6 +48,7 @@ local function has_key(bindings, key)
 end
 
 assert(has_key(config.keys, "F12") and has_key(config.keys, "5") and has_key(config.keys, "'"))
+assert(has_key(config.keys, "PageUp") and has_key(config.keys, "PageDown"))
 for _, direction in ipairs({ "Up", "Down", "Left", "Right" }) do
   assert(has_key(config.key_tables.bareide_pane_navigation, direction .. "Arrow"))
 end

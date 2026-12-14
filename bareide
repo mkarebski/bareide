@@ -10,25 +10,50 @@ if [ "$#" -eq 1 ] && [ "$1" = "--version" ]; then
     exit 0
 fi
 
-theme=light
-if [ "${1-}" = "--theme" ]; then
-    theme=${2-}
-    if [ "$theme" != light ] && [ "$theme" != dark ]; then
-        printf 'bareide: --theme requires light or dark\n' >&2
-        exit 2
-    fi
-    shift 2
+usage() {
+    printf 'Usage: bareide [--theme light|dark] [--session] [project-directory]\n       bareide --version\n'
+}
+
+if [ "$#" -eq 1 ] && [ "$1" = "--help" ]; then
+    usage
+    exit 0
 fi
 
+theme=light
+session=0
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --theme)
+            theme=${2-}
+            if [ "$theme" != light ] && [ "$theme" != dark ]; then
+                printf 'bareide: --theme requires light or dark\n' >&2
+                exit 2
+            fi
+            shift 2
+            ;;
+        --session)
+            session=1
+            shift
+            ;;
+        --)
+            shift
+            break
+            ;;
+        *) break ;;
+    esac
+done
+
 if [ "$#" -gt 1 ]; then
-    printf 'Usage: bareide [--theme light|dark] [project-directory]\n       bareide --version\n' >&2
+    usage >&2
     exit 2
 fi
 
-project_dir=$(realpath -e -- "${1-.}") || exit 1
-if [ ! -d "$project_dir" ]; then
-    printf 'bareide: not a directory: %s\n' "$project_dir" >&2
-    exit 1
+if [ "$#" -eq 1 ]; then
+    project_dir=$(realpath -e -- "$1") || exit 1
+    if [ ! -d "$project_dir" ]; then
+        printf 'bareide: not a directory: %s\n' "$project_dir" >&2
+        exit 1
+    fi
 fi
 
 for program in wezterm nvim; do
@@ -38,5 +63,12 @@ for program in wezterm nvim; do
     fi
 done
 
-BAREIDE_THEME=$theme BAREIDE_VERSION=$version exec wezterm --config-file "$config_dir/wezterm.lua" start \
+export BAREIDE_THEME="$theme" BAREIDE_VERSION="$version" BAREIDE_SESSION="$session"
+
+if [ "$#" -eq 0 ]; then
+    BAREIDE_WELCOME=1 exec wezterm --config-file "$config_dir/wezterm.lua" start \
+        --always-new-process --cwd "$(pwd -P)" -- nvim -u NONE -i NONE -n -S "$config_dir/welcome.lua"
+fi
+
+BAREIDE_WELCOME=0 BAREIDE_PROJECT_DIR=$project_dir exec wezterm --config-file "$config_dir/wezterm.lua" start \
     --always-new-process --cwd "$project_dir" -- nvim -S "$config_dir/bareide.lua"
