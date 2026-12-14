@@ -238,6 +238,8 @@ When an agent changes an open file, Neovim's `autoread` option reloads it if the
 
 The project explorer watches for files created or removed outside the editor by default. With Neo-tree's default key bindings, press `R` in the tree to rescan manually or `H` to toggle filtered entries such as hidden and Git-ignored files.
 
+Right-click a file in the project explorer and choose **Delete File** to remove it from disk. Neo-tree asks you to confirm the deletion.
+
 ### Compare files side by side
 
 Right-click the second file's tab and choose **Split Vertically** to open it to the right of the current file. Run `:diffthis` in both editor windows to highlight differences. Use `:diffoff!` to end the comparison.

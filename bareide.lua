@@ -408,10 +408,8 @@ for direction, motion in pairs(window_directions) do
   end, { desc = "Focus window to the " .. direction:lower() })
 end
 
--- Refresh the explorer after external writes while respecting explicit Neo-tree settings.
-require("neo-tree.defaults").filesystem.use_libuv_file_watcher = true
-
 local directory = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h")
+dofile(directory .. "/explorer.lua")
 local restored = project and vim.env.BAREIDE_SESSION == "1" and dofile(directory .. "/sessions.lua")(project)
 local editor = api.nvim_get_current_win()
 for _, window in ipairs(restored and api.nvim_list_wins() or { editor }) do

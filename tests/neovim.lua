@@ -89,19 +89,55 @@ local function check()
   if theme == "dark" then
     assert(api.nvim_win_get_width(tree) == 32, "BareIDE overwrote the custom explorer width")
   end
-  local function tree_shows(name)
+  local function tree_line(name)
     local buffer = api.nvim_win_get_buf(tree)
-    return table.concat(api.nvim_buf_get_lines(buffer, 0, -1, false), "\n"):find(name, 1, true) ~= nil
+    for row, text in ipairs(api.nvim_buf_get_lines(buffer, 0, -1, false)) do
+      if text:find(name, 1, true) then
+        return row
+      end
+    end
   end
-  assert(vim.wait(1000, function() return tree_shows("first.txt") end), "Explorer did not render the initial files")
+  assert(vim.wait(1000, function() return tree_line("first.txt") end), "Explorer did not render the initial files")
   local external_name = "created-by-agent-" .. theme .. ".txt"
   local external_file = project .. "/" .. external_name
   assert(vim.system({ "touch", external_file }):wait().code == 0)
-  assert(vim.wait(2000, function() return tree_shows(external_name) end),
+  assert(vim.wait(2000, function() return tree_line(external_name) end),
     "Explorer did not show a file created by another process")
   assert(vim.fn.delete(external_file) == 0)
-  assert(vim.wait(2000, function() return not tree_shows(external_name) end),
+  assert(vim.wait(2000, function() return not tree_line(external_name) end),
     "Explorer kept showing a file removed outside the editor")
+
+  local delete_name = "delete menu fixture.txt"
+  local delete_path = project .. "/" .. delete_name
+  assert(vim.system({ "touch", delete_path }):wait().code == 0)
+  assert(vim.wait(2000, function() return tree_line(delete_name) end))
+  local inputs = require("neo-tree.ui.inputs")
+  local mouse_position, confirm = vim.fn.getmousepos, inputs.confirm
+  local menu = [[PopUp.Delete\ File]]
+  local accept, prompted = false, false
+  inputs.confirm = function(message, callback)
+    assert(message:find(delete_name, 1, true), message)
+    prompted = true
+    callback(accept)
+  end
+  vim.fn.getmousepos = function() return { winid = tree, line = tree_line(delete_name) } end
+  local function delete_from_tree()
+    api.nvim_exec_autocmds("MenuPopup", { group = "BareIDEExplorerMenu", pattern = "n", modeline = false })
+    assert(vim.fn.menu_info(menu, "n").rhs == "<Cmd>BareIDEDeleteTreeFile<CR>", "Delete File is missing from the popup")
+    api.nvim_win_set_cursor(tree, { tree_line("first.txt"), 0 })
+    vim.cmd.BareIDEDeleteTreeFile()
+  end
+  delete_from_tree()
+  assert(prompted and vim.fn.filereadable(delete_path) == 1, "Declining deletion removed the file")
+  accept, prompted = true, false
+  delete_from_tree()
+  assert(prompted and vim.wait(2000, function() return not tree_line(delete_name) end))
+  assert(vim.fn.filereadable(delete_path) == 0 and vim.fn.filereadable(project .. "/first.txt") == 1,
+    "Delete File did not remove the clicked file")
+  vim.fn.getmousepos = function() return { winid = 0, line = 0 } end
+  api.nvim_exec_autocmds("MenuPopup", { group = "BareIDEExplorerMenu", pattern = "n", modeline = false })
+  assert(vim.tbl_isempty(vim.fn.menu_info(menu, "n")), "Delete File leaked into the default popup")
+  vim.fn.getmousepos, inputs.confirm = mouse_position, confirm
   vim.cmd("wincmd l")
   local editor = api.nvim_get_current_win()
   assert(editor ~= tree and vim.wo[editor].winbar ~= "")
